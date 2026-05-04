@@ -269,6 +269,23 @@ def test_raw_calls_member_call_flagged(tmp_path):
     assert len(member_rcs) > 0
 
 
+def test_raw_calls_excludes_self_recursive_calls(tmp_path):
+    """Self-recursive calls are resolved (within-file) — must not appear in raw_calls."""
+    f = tmp_path / "recursive.bas"
+    f.write_text(
+        "Public Function Factorial(n As Integer) As Integer\n"
+        "    If n <= 1 Then\n"
+        "        Factorial = 1\n"
+        "    Else\n"
+        "        Factorial = n * Factorial(n - 1)\n"
+        "    End If\n"
+        "End Function\n"
+    )
+    result = extract_vb6(f)
+    self_refs = [rc for rc in result["raw_calls"] if rc["callee"].lower() == "factorial"]
+    assert self_refs == [], f"Self-recursive call leaked into raw_calls: {self_refs}"
+
+
 # ── method edges (.cls) ───────────────────────────────────────────────────────
 
 def test_cls_method_edges_emitted(cls_file):

@@ -182,12 +182,14 @@ def extract_vb6(path: Path) -> dict:
                 continue
             is_member = isinstance(site, _MEMBER_CALL_CONTEXT_TYPES)
             callee_nid = proc_nid_by_name.get(callee_name.lower())
-            if callee_nid and callee_nid != caller_nid:
-                pair = (caller_nid, callee_nid)
-                if pair not in seen_call_pairs:
-                    seen_call_pairs.add(pair)
-                    add_edge(caller_nid, callee_nid, "calls", site.start.line,
-                             confidence="EXTRACTED", weight=1.0, context="call")
+            if callee_nid:
+                if callee_nid != caller_nid:
+                    pair = (caller_nid, callee_nid)
+                    if pair not in seen_call_pairs:
+                        seen_call_pairs.add(pair)
+                        add_edge(caller_nid, callee_nid, "calls", site.start.line,
+                                 confidence="EXTRACTED", weight=1.0, context="call")
+                # else: self-call — resolved but not useful; drop silently
             else:
                 raw_calls.append({
                     "caller_nid": caller_nid,
