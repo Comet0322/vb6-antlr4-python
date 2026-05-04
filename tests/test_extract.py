@@ -213,3 +213,57 @@ def test_parse_error_returns_error_key(tmp_path):
     result = extract_vb6(f)
     assert "error" in result
     assert result["nodes"] == []
+
+
+# ── raw_calls (unresolved cross-file calls) ───────────────────────────────────
+
+@pytest.fixture()
+def cross_file(tmp_path):
+    """Caller calls ExternalHelper which is not defined in this file."""
+    f = tmp_path / "caller.bas"
+    f.write_text(
+        "Public Sub RunJob()\n"
+        "    ExternalHelper\n"
+        "End Sub\n"
+    )
+    return f
+
+
+def test_raw_calls_key_present(cross_file):
+    result = extract_vb6(cross_file)
+    assert "raw_calls" in result
+
+
+def test_raw_calls_unresolved_captured(cross_file):
+    result = extract_vb6(cross_file)
+    callees = [rc["callee"] for rc in result["raw_calls"]]
+    assert "ExternalHelper" in callees
+
+
+def test_raw_calls_format(cross_file):
+    result = extract_vb6(cross_file)
+    for rc in result["raw_calls"]:
+        assert "caller_nid" in rc
+        assert "callee" in rc
+        assert "is_member_call" in rc
+        assert "source_file" in rc
+        assert "source_location" in rc
+
+
+def test_raw_calls_empty_when_all_resolved(calls_file):
+    """When all calls resolve within the file, raw_calls is empty."""
+    result = extract_vb6(calls_file)
+    assert result["raw_calls"] == []
+
+
+def test_raw_calls_member_call_flagged(tmp_path):
+    """obj.Method() calls must be flagged is_member_call=True."""
+    f = tmp_path / "mod.bas"
+    f.write_text(
+        "Public Sub DoWork()\n"
+        "    obj.Process\n"
+        "End Sub\n"
+    )
+    result = extract_vb6(f)
+    member_rcs = [rc for rc in result["raw_calls"] if rc["is_member_call"]]
+    assert len(member_rcs) > 0

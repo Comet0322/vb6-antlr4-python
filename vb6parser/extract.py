@@ -20,6 +20,13 @@ _PROC_CONTEXT_TYPES = (
 _CALL_CONTEXT_TYPES = (
     VisualBasic6Parser.ICS_B_ProcedureCallContext,
     VisualBasic6Parser.ICS_S_ProcedureOrArrayCallContext,
+    VisualBasic6Parser.ICS_B_MemberProcedureCallContext,
+    VisualBasic6Parser.ICS_S_MembersCallContext,
+)
+
+_MEMBER_CALL_CONTEXT_TYPES = (
+    VisualBasic6Parser.ICS_B_MemberProcedureCallContext,
+    VisualBasic6Parser.ICS_S_MembersCallContext,
 )
 
 
@@ -63,6 +70,12 @@ def _call_name(ctx: ParserRuleContext) -> str | None:
     if isinstance(ctx, VisualBasic6Parser.ICS_S_ProcedureOrArrayCallContext):
         ai = ctx.ambiguousIdentifier()
         return ai.getText() if ai else None
+    if isinstance(ctx, VisualBasic6Parser.ICS_B_MemberProcedureCallContext):
+        ai = ctx.ambiguousIdentifier()
+        return ai.getText() if ai else None
+    if isinstance(ctx, VisualBasic6Parser.ICS_S_MembersCallContext):
+        ai = ctx.ambiguousIdentifier()
+        return ai.getText() if ai else None
     return None
 
 
@@ -100,12 +113,14 @@ def extract_vb6(path: Path) -> dict:
             edge["context"] = context
         edges.append(edge)
 
+    raw_calls: list[dict] = []
+
     try:
         tree = Parser().parse_file(path)
     except ParseError as e:
-        return {"nodes": [], "edges": [], "error": str(e)}
+        return {"nodes": [], "edges": [], "raw_calls": [], "error": str(e)}
     except Exception as e:
-        return {"nodes": [], "edges": [], "error": str(e)}
+        return {"nodes": [], "edges": [], "raw_calls": [], "error": str(e)}
 
     stem = _file_stem(path)
     file_nid = _make_id(str_path)
@@ -154,13 +169,21 @@ def extract_vb6(path: Path) -> dict:
             callee_name = _call_name(site)
             if not callee_name:
                 continue
+            is_member = isinstance(site, _MEMBER_CALL_CONTEXT_TYPES)
             callee_nid = proc_nid_by_name.get(callee_name.lower())
-            if not callee_nid or callee_nid == caller_nid:
-                continue
-            pair = (caller_nid, callee_nid)
-            if pair not in seen_call_pairs:
-                seen_call_pairs.add(pair)
-                add_edge(caller_nid, callee_nid, "calls", site.start.line,
-                         confidence="EXTRACTED", weight=1.0, context="call")
+            if callee_nid and callee_nid != caller_nid:
+                pair = (caller_nid, callee_nid)
+                if pair not in seen_call_pairs:
+                    seen_call_pairs.add(pair)
+                    add_edge(caller_nid, callee_nid, "calls", site.start.line,
+                             confidence="EXTRACTED", weight=1.0, context="call")
+            else:
+                raw_calls.append({
+                    "caller_nid": caller_nid,
+                    "callee": callee_name,
+                    "is_member_call": is_member,
+                    "source_file": str_path,
+                    "source_location": f"L{site.start.line}",
+                })
 
-    return {"nodes": nodes, "edges": edges}
+    return {"nodes": nodes, "edges": edges, "raw_calls": raw_calls}
