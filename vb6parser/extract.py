@@ -145,6 +145,8 @@ def extract_vb6(path: Path) -> dict:
         nid = _make_id(stem, name)
         add_node(nid, f"{name}()", line)
         add_edge(parent_nid, nid, "contains", line)
+        if is_class:
+            add_edge(parent_nid, nid, "method", line)
         proc_nid_by_name[name.lower()] = nid
 
     # Emit calls edges: walk each proc body for call sites

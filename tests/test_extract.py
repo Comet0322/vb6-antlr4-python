@@ -267,3 +267,27 @@ def test_raw_calls_member_call_flagged(tmp_path):
     result = extract_vb6(f)
     member_rcs = [rc for rc in result["raw_calls"] if rc["is_member_call"]]
     assert len(member_rcs) > 0
+
+
+# ── method edges (.cls) ───────────────────────────────────────────────────────
+
+def test_cls_method_edges_emitted(cls_file):
+    result = extract_vb6(cls_file)
+    method_edges = [e for e in result["edges"] if e["relation"] == "method"]
+    assert len(method_edges) >= 2  # Initialize, GetGreeting (Property Get counts too)
+
+
+def test_cls_method_edge_source_is_class(cls_file):
+    result = extract_vb6(cls_file)
+    node_by_id = {n["id"]: n for n in result["nodes"]}
+    class_node = next(n for n in result["nodes"] if n["label"] == "sample")
+    for e in result["edges"]:
+        if e["relation"] == "method":
+            assert e["source"] == class_node["id"], \
+                f"method edge source should be class node, got {node_by_id.get(e['source'])}"
+
+
+def test_bas_has_no_method_edges(bas_file):
+    result = extract_vb6(bas_file)
+    method_edges = [e for e in result["edges"] if e["relation"] == "method"]
+    assert method_edges == []
