@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "vb6parser"
+version = "0.1.0"
+description = "Pure-Python VB6 parser using ANTLR4 runtime — no JVM required"
+requires-python = ">=3.10"
+dependencies = [
+    "antlr4-python3-runtime==4.13.2",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["vb6parser*"]
+
+[tool.setuptools.package-data]
+vb6parser = ["_antlr/*.interp", "_antlr/*.tokens"]
