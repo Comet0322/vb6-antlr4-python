@@ -17,16 +17,15 @@ _PROC_CONTEXT_TYPES = (
     VisualBasic6Parser.PropertySetStmtContext,
 )
 
-_CALL_CONTEXT_TYPES = (
-    VisualBasic6Parser.ICS_B_ProcedureCallContext,
-    VisualBasic6Parser.ICS_S_ProcedureOrArrayCallContext,
+_MEMBER_CALL_CONTEXT_TYPES = (
     VisualBasic6Parser.ICS_B_MemberProcedureCallContext,
     VisualBasic6Parser.ICS_S_MembersCallContext,
 )
 
-_MEMBER_CALL_CONTEXT_TYPES = (
-    VisualBasic6Parser.ICS_B_MemberProcedureCallContext,
-    VisualBasic6Parser.ICS_S_MembersCallContext,
+_CALL_CONTEXT_TYPES = (
+    VisualBasic6Parser.ICS_B_ProcedureCallContext,
+    VisualBasic6Parser.ICS_S_ProcedureOrArrayCallContext,
+    *_MEMBER_CALL_CONTEXT_TYPES,
 )
 
 
@@ -55,7 +54,7 @@ def _proc_name(ctx: ParserRuleContext) -> str | None:
 def _walk(ctx: ParserRuleContext, target_types: tuple, results: list) -> None:
     if isinstance(ctx, target_types):
         results.append(ctx)
-    if isinstance(ctx, (TerminalNode,)):
+    if isinstance(ctx, TerminalNode):
         return
     for i in range(ctx.getChildCount()):
         child = ctx.getChild(i)
@@ -67,13 +66,10 @@ def _call_name(ctx: ParserRuleContext) -> str | None:
     if isinstance(ctx, VisualBasic6Parser.ICS_B_ProcedureCallContext):
         ci = ctx.certainIdentifier()
         return ci.getText() if ci else None
+    if isinstance(ctx, _MEMBER_CALL_CONTEXT_TYPES):
+        ai = ctx.ambiguousIdentifier()
+        return ai.getText() if ai else None
     if isinstance(ctx, VisualBasic6Parser.ICS_S_ProcedureOrArrayCallContext):
-        ai = ctx.ambiguousIdentifier()
-        return ai.getText() if ai else None
-    if isinstance(ctx, VisualBasic6Parser.ICS_B_MemberProcedureCallContext):
-        ai = ctx.ambiguousIdentifier()
-        return ai.getText() if ai else None
-    if isinstance(ctx, VisualBasic6Parser.ICS_S_MembersCallContext):
         ai = ctx.ambiguousIdentifier()
         return ai.getText() if ai else None
     return None
