@@ -291,3 +291,37 @@ def test_bas_has_no_method_edges(bas_file):
     result = extract_vb6(bas_file)
     method_edges = [e for e in result["edges"] if e["relation"] == "method"]
     assert method_edges == []
+
+
+# ── Implements / inherits ─────────────────────────────────────────────────────
+
+@pytest.fixture()
+def implements_cls(tmp_path):
+    f = tmp_path / "ConcreteAccount.cls"
+    f.write_text(
+        "Implements IAccount\n"
+        "\n"
+        "Public Sub Initialize(id As String)\n"
+        "End Sub\n"
+    )
+    return f
+
+
+def test_inherits_edge_emitted(implements_cls):
+    result = extract_vb6(implements_cls)
+    inherits = [e for e in result["edges"] if e["relation"] == "inherits"]
+    assert len(inherits) == 1
+
+
+def test_inherits_edge_target_label(implements_cls):
+    result = extract_vb6(implements_cls)
+    node_by_id = {n["id"]: n for n in result["nodes"]}
+    inherits = [e for e in result["edges"] if e["relation"] == "inherits"]
+    assert inherits, "no inherits edge found"
+    tgt_label = node_by_id.get(inherits[0]["target"], {}).get("label", "")
+    assert tgt_label == "IAccount"
+
+
+def test_no_inherits_for_bas(bas_file):
+    result = extract_vb6(bas_file)
+    assert not any(e["relation"] == "inherits" for e in result["edges"])

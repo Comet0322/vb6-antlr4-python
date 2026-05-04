@@ -149,6 +149,19 @@ def extract_vb6(path: Path) -> dict:
             add_edge(parent_nid, nid, "method", line)
         proc_nid_by_name[name.lower()] = nid
 
+    # Emit inherits edges for Implements declarations (class modules only)
+    if is_class:
+        impl_ctxs: list[ParserRuleContext] = []
+        _walk(tree, (VisualBasic6Parser.ImplementsStmtContext,), impl_ctxs)
+        for impl_ctx in impl_ctxs:
+            iface_ident = impl_ctx.ambiguousIdentifier()
+            if not iface_ident:
+                continue
+            iface_name = iface_ident.getText()
+            iface_nid = _make_id(iface_name)
+            add_node(iface_nid, iface_name, impl_ctx.start.line)
+            add_edge(class_nid, iface_nid, "inherits", impl_ctx.start.line)
+
     # Emit calls edges: walk each proc body for call sites
     seen_call_pairs: set[tuple[str, str]] = set()
 
